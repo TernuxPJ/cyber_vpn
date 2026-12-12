@@ -1,0 +1,42 @@
+name: Build CyberVPN (Windows)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyber_vpn-windows-x64
+          path: target/release/cyber_vpn.exe
+
+      - name: Publish to GitHub Release (latest)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if (gh release view latest 2>$null) {
+            gh release upload latest target/release/cyber_vpn.exe --clobber
+          } else {
+            gh release create latest target/release/cyber_vpn.exe --title "CyberVPN Latest" --notes "Automated Windows x64 release build."
+          }
